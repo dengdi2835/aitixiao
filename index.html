@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibe Coding - 产品经理提效实战分享</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* 1. 全局视觉系统 */
+        :root {
+            --bg-color: #0d0d0f;
+            --slide-bg: #161618;
+            --accent-cyan: #00f5ff;
+            --accent-purple: #8a2be2;
+            --text-main: #e0e0e0;
+            --text-muted: #888;
+            --border: rgba(255, 255, 255, 0.1);
+            --glass: rgba(255, 255, 255, 0.05);
+            --modal-overlay: rgba(0, 0, 0, 0.9);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body, html {
+            margin: 0; padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+            height: 100%;
+        }
+
+        /* 2. 演示引擎 */
+        #viewport {
+            display: flex;
+            height: 100vh;
+            transition: transform 0.7s cubic-bezier(0.645, 0.045, 0.355, 1);
+            will-change: transform;
+        }
+
+        .slide {
+            min-width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 30px 60px;
+            position: relative;
+            background: var(--slide-bg);
+            background-image: radial-gradient(circle at 2px 2px, rgba(255,255,255,0.02) 1px, transparent 0);
+            background-size: 40px 40px;
+            overflow: hidden;
+        }
+
+        .slide::after {
+            content: '';
+            position: absolute;
+            bottom: -5%; right: -5%;
+            width: 300px; height: 300px;
+            background: radial-gradient(circle, rgba(138, 43, 226, 0.05) 0%, transparent 70%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .content {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 1100px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        h1, h2, h3 { margin: 0; font-weight: 700; }
+        .slide-title {
+            align-self: flex-start;
+            font-size: 2.2rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            line-height: 1.2;
+        }
+        .slide-title::before {
+            content: '';
+            width: 6px; height: 38px;
+            background: linear-gradient(to bottom, var(--accent-cyan), var(--accent-purple));
+            border-radius: 3px;
+        }
+
+        .accent { color: var(--accent-cyan); }
+        .purple { color: var(--accent-purple); }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: center; }
+
+        /* 3. 卡片组件 */
+        .card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            padding: 1.2rem;
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+        .card:hover { border-color: var(--accent-cyan); transform: translateY(-3px); }
+        .card::after { content: '详情'; position: absolute; bottom: 8px; right: 12px; font-size: 0.6rem; color: var(--accent-cyan); opacity: 0.5; }
+        .icon-box { font-size: 1.8rem; margin-bottom: 0.5rem; background: linear-gradient(45deg, var(--accent-cyan), var(--accent-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        /* 4. 过程演示区域 */
+        .slider-wrapper { position: relative; width: 100%; }
+        .process-container {
+            width: 100%;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            display: flex;
+            gap: 15px;
+            padding-bottom: 20px;
+            scroll-behavior: smooth;
+            scrollbar-width: none;
+        }
+        .process-container::-webkit-scrollbar { display: none; }
+        
+        .step-card {
+            min-width: 400px;
+            scroll-snap-align: center;
+            background: #252526;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #444;
+            flex-shrink: 0;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            cursor: zoom-in;
+        }
+        .step-card .header { background: #333; padding: 8px 15px; color: var(--accent-cyan); font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+        .step-card .img-box { height: 280px; background: #000; display: flex; align-items: center; justify-content: center; padding: 10px; }
+        .step-card img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+        .nav-arrow {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 40px; height: 40px; background: rgba(0, 0, 0, 0.7);
+            border: 1px solid var(--border); color: white; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 100; transition: 0.3s;
+        }
+        .nav-arrow:hover { background: var(--accent-cyan); color: black; }
+        .nav-arrow.left { left: -20px; }
+        .nav-arrow.right { right: -20px; }
+
+        /* 5. 图片放大查看器 (Lightbox) - 增加禁用样式 */
+        #image-viewer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: none; justify-content: center; align-items: center;
+            z-index: 3000; backdrop-filter: blur(10px);
+        }
+        .viewer-content { position: relative; width: 90%; height: 90%; display: flex; justify-content: center; align-items: center; }
+        #enlarged-img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 0 50px rgba(0,0,0,0.5); border: 1px solid #333; }
+        .viewer-close { position: absolute; top: -40px; right: 0; color: white; font-size: 30px; cursor: pointer; }
+        .viewer-nav {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 60px; height: 60px; background: rgba(255,255,255,0.1);
+            color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 24px; transition: 0.3s;
+        }
+        .viewer-nav:hover:not(.disabled) { background: var(--accent-cyan); color: black; }
+        .viewer-nav.disabled { opacity: 0.1; cursor: not-allowed; }
+        .viewer-nav.v-left { left: 20px; }
+        .viewer-nav.v-right { right: 20px; }
+
+        /* 6. 通用弹窗 */
+        #modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--modal-overlay); display: none; justify-content: center; align-items: center;
+            z-index: 2000; backdrop-filter: blur(10px);
+        }
+        .modal-content {
+            background: #1a1a1c; border: 1px solid var(--accent-cyan); padding: 40px;
+            border-radius: 24px; max-width: 700px; width: 85%; position: relative;
+        }
+        .close-modal { position: absolute; top: 20px; right: 20px; color: #666; font-size: 24px; cursor: pointer; }
+
+        /* 7. 其他组件 */
+        .mockup { background: #252526; border-radius: 12px; border: 1px solid #444; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.6); width: 100%; }
+        .mockup-header { display: flex; gap: 8px; padding: 10px 15px; background: #333; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .mockup-body { background: #1a1a1b; display: flex; align-items: center; justify-content: center; padding: 10px; height: 350px; }
+        .mockup-img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+        .mobile-mockup { width: 240px; height: 480px; border: 10px solid #333; border-radius: 40px; background: #000; overflow: hidden; position: relative; margin: 0 auto; }
+        .mobile-inner-slider { height: 100%; width: 100%; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+        .mobile-slide-img { min-width: 100%; height: 100%; scroll-snap-align: start; object-fit: cover; }
+
+        .progress-container { position: fixed; bottom: 0; left: 0; width: 100%; height: 4px; background: rgba(255,255,255,0.05); z-index: 1000; }
+        #progress-bar { height: 100%; width: 0%; background: linear-gradient(to right, var(--accent-purple), var(--accent-cyan)); transition: 0.3s; }
+        .nav-controls { position: fixed; bottom: 20px; right: 30px; display: flex; gap: 10px; z-index: 1500; }
+        .nav-btn { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); border: 1px solid var(--border); color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .nav-btn:hover { background: var(--accent-cyan); color: #000; }
+        .chat-bubble { font-family: 'JetBrains Mono', monospace; border-left: 4px solid var(--accent-purple); background: rgba(138, 43, 226, 0.05); padding: 20px; border-radius: 4px 16px 16px 4px; }
+        ul { list-style: none; padding: 0; }
+        li { margin-bottom: 10px; font-size: 1rem; display: flex; align-items: flex-start; gap: 8px; line-height: 1.4; }
+        li i { margin-top: 4px; font-size: 12px; color: var(--accent-cyan); }
+    </style>
+</head>
+<body>
+
+<div id="viewport">
+    <!-- Slide 1: 封面 -->
+    <section class="slide">
+        <div class="content" style="text-align: center; justify-content: center;">
+            <h1 style="font-size: 4.5rem; margin-bottom: 0.5rem;">从“等排期”到“<span class="accent">自产自销</span>”</h1>
+            <h2 style="font-size: 2rem; font-weight: 300; color: var(--text-muted); letter-spacing: 4px;">Vibe Coding 驱动的产品提效实战</h2>
+            <div style="margin-top: 40px; height: 4px; width: 120px; background: var(--accent-purple); margin: 40px auto 20px;"></div>
+            <p style="font-family: 'JetBrains Mono'; font-size: 1rem; color: #666;">// AI 时代产品经理的角色重构</p>
+        </div>
+    </section>
+
+    <!-- Slide 2: 意图驱动 -->
+    <section class="slide">
+        <h2 class="slide-title">这场分享的材料也是 Ai 提效的产物</h2>
+        <div class="content">
+            <div class="two-col">
+                <div class="chat-bubble">
+                    <p style="color: #666; margin-bottom: 8px;">// 实时协作演示</p>
+                    <p><span class="accent">PM:</span> "我想做一个关于 Vibe Coding 的分享..."</p>
+                    <p style="margin-top: 15px;"><span class="purple">AI:</span> "明白。已为您构建具备交互逻辑的展示系统..."</p>
+                </div>
+                <div>
+                    <h3 style="font-size: 1.8rem; margin-bottom: 1rem;" class="accent">意图驱动的交付</h3>
+                    <ul>
+                        <li><i class="fa-solid fa-bolt"></i> 灵魂注入：业务痛点、实战感悟与审美</li>
+                        <li><i class="fa-solid fa-code"></i> AI 提供骨架：代码实现、视觉排版与动效</li>
+                        <li><i class="fa-solid fa-check-double"></i> 结果：从“想法”到“成品”只需一场深度对话</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 3: 什么是 Vibe Coding -->
+    <section class="slide">
+        <h2 class="slide-title">什么是 <span class="accent">Vibe Coding</span>？</h2>
+        <div class="content">
+            <div class="grid-4">
+                <div class="card" onclick="openModal('shift', event)">
+                    <div class="icon-box accent"><i class="fa-solid fa-shuffle"></i></div>
+                    <h3>范式转移</h3>
+                    <p style="color: var(--text-muted); line-height: 1.4; font-size: 0.85rem;">从“写什么”转向“是什么”。自然语言成为了源码。</p>
+                </div>
+                <div class="card" onclick="openModal('feedback', event)">
+                    <div class="icon-box purple"><i class="fa-solid fa-rotate"></i></div>
+                    <h3>极速反馈环</h3>
+                    <p style="color: var(--text-muted); line-height: 1.4; font-size: 0.85rem;">对话即修改，秒级热重载。想法闭环。</p>
+                </div>
+                <div class="card" onclick="openModal('equality', event)">
+                    <div class="icon-box accent"><i class="fa-solid fa-rocket"></i></div>
+                    <h3>生产力平权</h3>
+                    <p style="color: var(--text-muted); line-height: 1.4; font-size: 0.85rem;">打破研发排期。PM 获得独立验证、解决问题的能力。</p>
+                </div>
+                <div class="card" style="border-color: rgba(255, 95, 86, 0.3);" onclick="openModal('cons', event)">
+                    <div class="icon-box" style="color: #ff5f56;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <h3 style="color: #ff5f56;">局限与挑战</h3>
+                    <p style="color: var(--text-muted); line-height: 1.4; font-size: 0.85rem;">它不是万能药。复杂逻辑仍需 PM 掌控。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 4: 案例一 -->
+    <section class="slide">
+        <h2 class="slide-title">案例一：服务商能力看板</h2>
+        <div class="content">
+            <div class="two-col">
+                <div>
+                    <h3 class="accent" style="font-size: 1.6rem; margin-bottom: 0.8rem;">让复杂难看的Excel更直观</h3>
+                    <ul>
+                        <li><i class="fa-solid fa-triangle-exclamation"></i> 痛点：17 家服务商数据混乱难以管理。</li>
+                        <li><i class="fa-solid fa-clock"></i> 现状：非核心业务排期需 2 个月后。</li>
+                        <li><i class="fa-solid fa-bolt accent"></i> 突破：Vibe Coding 3 天实现完整交付。</li>
+                    </ul>
+                </div>
+                <div class="mockup">
+                    <div class="mockup-header"><div class="dot" style="background:#ff5f56"></div><div class="dot" style="background:#ffbd2e"></div><div class="dot" style="background:#27c93f"></div></div>
+                    <div class="mockup-body"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/fuwushangkanban_1768211524.png" alt="看板" class="mockup-img"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 5: 看板过程 -->
+    <section class="slide">
+        <h2 class="slide-title">过程回顾：看板演进全记录</h2>
+        <div class="content">
+            <div class="slider-wrapper">
+                <div class="nav-arrow left" onclick="scrollSlider('kanban-slider', -1, event)"><i class="fa-solid fa-chevron-left"></i></div>
+                <div class="nav-arrow right" onclick="scrollSlider('kanban-slider', 1, event)"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="process-container" id="kanban-slider">
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 0, event)"><div class="header">Step 01</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093018_141_1768268870.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 1, event)"><div class="header">Step 02</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093103_664_1768268877.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 2, event)"><div class="header">Step 03</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093220_574_1768268886.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 3, event)"><div class="header">Step 04</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093442_382_1768268907.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 4, event)"><div class="header">Step 05</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093505_682_1768268914.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 5, event)"><div class="header">Step 06</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093531_003_1768268919.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 6, event)"><div class="header">Step 07</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093549_554_1768268926.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 7, event)"><div class="header">Step 08</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093616_605_1768268932.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 8, event)"><div class="header">Step 09</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093638_054_1768268938.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 9, event)"><div class="header">Step 10</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093653_938_1768268945.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 10, event)"><div class="header">Step 11</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093750_559_1768268950.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 11, event)"><div class="header">Step 12</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_093855_802_1768268957.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 12, event)"><div class="header">Step 13</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094010_674_1768268966.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 13, event)"><div class="header">Step 14</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094032_754_1768268974.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 14, event)"><div class="header">Step 15</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094147_321_1768268980.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 15, event)"><div class="header">Step 16</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094210_602_1768268988.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 16, event)"><div class="header">Step 17</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094244_936_1768268997.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 17, event)"><div class="header">Step 18</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094320_243_1768269004.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 18, event)"><div class="header">Step 19</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094338_702_1768269023.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('kanban-slider', 19, event)"><div class="header">Step 20</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_094546_841_1768269031.png"></div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 6: 专利墙 -->
+    <section class="slide">
+        <h2 class="slide-title">案例二：专利墙</h2>
+        <div class="content">
+            <div class="two-col">
+                <div class="mockup">
+                    <div class="mockup-header"><div class="dot" style="background:#ff5f56"></div><div class="dot" style="background:#ffbd2e"></div><div class="dot" style="background:#27c93f"></div></div>
+                    <div class="mockup-body"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/zhuanliq_1768211672.png" alt="专利墙" class="mockup-img"></div>
+                </div>
+                <div>
+                    <h3 class="purple" style="font-size: 1.6rem; margin-bottom: 0.8rem;">将数据转化为“荣誉场”</h3>
+                    <p style="font-size: 1.1rem; line-height: 1.5; color: var(--text-muted);">取代冰冷附件。通过 Vibe Coding 实现自动排名、点击穿透、进度可视化的激励系统。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 7: 专利墙过程 -->
+    <section class="slide">
+        <h2 class="slide-title">专利墙过程：敏捷迭代全记录</h2>
+        <div class="content">
+            <div class="slider-wrapper">
+                <div class="nav-arrow left" onclick="scrollSlider('patent-slider', -1, event)"><i class="fa-solid fa-chevron-left"></i></div>
+                <div class="nav-arrow right" onclick="scrollSlider('patent-slider', 1, event)"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="process-container" id="patent-slider">
+                    <div class="step-card" onclick="openImageViewer('patent-slider', 0, event)"><div class="header">Step 01</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_100252_221_1768270309.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('patent-slider', 1, event)"><div class="header">Step 02</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_100425_957_1768270315.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('patent-slider', 2, event)"><div class="header">Step 03</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_100445_710_1768270321.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('patent-slider', 3, event)"><div class="header">Step 04</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_100520_197_1768270326.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('patent-slider', 4, event)"><div class="header">Step 05</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_100542_815_1768270332.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('patent-slider', 5, event)"><div class="header">Step 06</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_100649_377_1768270341.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('patent-slider', 6, event)"><div class="header">Step 07</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_101035_579_1768270348.png"></div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 8: 星星打卡器 -->
+    <section class="slide">
+        <h2 class="slide-title">案例三：星星打卡器</h2>
+        <div class="content">
+            <div class="two-col">
+                <div>
+                    <h3 class="accent" style="font-size: 1.8rem; margin-bottom: 0.8rem;">PM 父亲的全栈尝试</h3>
+                    <p style="font-size: 1.1rem; line-height: 1.6; color: var(--text-muted);">为女儿打造。实现了复杂的家庭协作、奖惩计算与动态星星特效。</p>
+                </div>
+                <div class="mobile-mockup">
+                    <div class="nav-arrow left" style="left: 8px; width: 34px; height: 34px;" onclick="moveMobileSlider(-1, event)"><i class="fa-solid fa-chevron-left"></i></div>
+                    <div class="nav-arrow right" style="right: 8px; width: 34px; height: 34px;" onclick="moveMobileSlider(1, event)"><i class="fa-solid fa-chevron-right"></i></div>
+                    <div class="mobile-inner-slider" id="mobileStarSlider">
+                        <img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/20260112155145_214_167_1768275990.jpg" class="mobile-slide-img" onclick="openImageViewer('mobileStarSlider', 0, event)">
+                        <img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/20260112155143_211_167_1768275958.jpg" class="mobile-slide-img" onclick="openImageViewer('mobileStarSlider', 1, event)">
+                        <img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/20260112155144_212_167_1768275965.jpg" class="mobile-slide-img" onclick="openImageViewer('mobileStarSlider', 2, event)">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 9: 星星过程 -->
+    <section class="slide">
+        <h2 class="slide-title">星星过程：从创意到上线的全链路</h2>
+        <div class="content">
+            <div class="slider-wrapper">
+                <div class="nav-arrow left" onclick="scrollSlider('star-proc-slider', -1, event)"><i class="fa-solid fa-chevron-left"></i></div>
+                <div class="nav-arrow right" onclick="scrollSlider('star-proc-slider', 1, event)"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="process-container" id="star-proc-slider">
+                    <div class="step-card" onclick="openImageViewer('star-proc-slider', 0, event)"><div class="header">Step 01</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_110354_884_1768276017.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('star-proc-slider', 1, event)"><div class="header">Step 02</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_110447_326_1768276024.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('star-proc-slider', 2, event)"><div class="header">Step 03</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_105513_754_1768276011.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('star-proc-slider', 3, event)"><div class="header">Step 04</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_110717_287_1768276038.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('star-proc-slider', 4, event)"><div class="header">Step 05</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_112734_970_1768276140.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('star-proc-slider', 5, event)"><div class="header">Step 06</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_113151_208_1768276168.png"></div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 10: 用户反馈 -->
+    <section class="slide">
+        <h2 class="slide-title">星星打卡器：真实反馈</h2>
+        <div class="content">
+            <div class="slider-wrapper">
+                <div class="nav-arrow left" onclick="scrollSlider('feedback-slider', -1, event)"><i class="fa-solid fa-chevron-left"></i></div>
+                <div class="nav-arrow right" onclick="scrollSlider('feedback-slider', 1, event)"><i class="fa-solid fa-chevron-right"></i></div>
+                <div class="process-container" id="feedback-slider">
+                    <div class="step-card" onclick="openImageViewer('feedback-slider', 0, event)"><div class="header">需求提出</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_113949_928_1768276183.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('feedback-slider', 1, event)"><div class="header">痛点反馈</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_114015_626_1768276211.png"></div></div>
+                    <div class="step-card" onclick="openImageViewer('feedback-slider', 2, event)"><div class="header">解决好评</div><div class="img-box"><img src="https://static.img.tai.qq.com/mp/ops/cdnImg/2026/3/ScreenShot_2026-01-13_114041_714_1768276219.png"></div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 11: 博弈 -->
+    <section class="slide" style="background:#1a0d0d">
+        <h2 class="slide-title" style="border-left-color:#ff5f56">实战真相：与 AI 的博弈</h2>
+        <div class="content">
+            <div class="two-col">
+                <div class="card" style="border-color:#ff5f56; background: rgba(255, 95, 86, 0.05); cursor:default;">
+                    <p style="font-family:monospace; color:#ff5f56; font-size: 1.25rem; text-align:center;">"你改了 5 次还没改好，这一次一定要彻底解决！"</p>
+                </div>
+                <div>
+                    <h3 style="margin-bottom:0.8rem; font-size: 1.4rem;">驯服 AI 的建议</h3>
+                    <ul>
+                        <li><i class="fa-solid fa-hand-fist" style="color:#ff5f56"></i> 情绪权重：强硬指令重置逻辑</li>
+                        <li><i class="fa-solid fa-shuffle accent"></i> 模型切换：果断换个脑子试试</li>
+                        <li><i class="fa-solid fa-scissors purple"></i> 极致舍弃：回归核心价值逻辑</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 12: 进化 -->
+    <section class="slide">
+        <h2 class="slide-title">PM 的进化：全栈主理人</h2>
+        <div class="content">
+            <div class="two-col">
+                <p style="font-size: 1.5rem; line-height: 1.8; color: var(--text-muted);">以前研发是“黑盒”，现在技术是“乐高”。Vibe Coding 让 PM 获得了真正的直接交付能力。</p>
+                <div style="text-align: center; opacity: 0.1;"><i class="fa-solid fa-chart-line" style="font-size: 140px;"></i></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Slide 13: 结语 -->
+    <section class="slide" style="text-align:center">
+        <div class="content">
+            <h1 style="font-size: 3.5rem; margin-bottom: 2rem;">让每一个好想法，都能在你的手中即刻落地</h1>
+            <h2 style="font-size: 6rem;" class="accent">积极拥抱 AI<br>开启你的 Vibe Coding 时代</h2>
+            <div style="margin-top: 60px; color: #444; letter-spacing: 10px; font-family: monospace; font-size: 1.2rem;">START YOUR VIBE PROJECT TODAY.</div>
+        </div>
+    </section>
+</div>
+
+<!-- 文字弹窗 -->
+<div id="modal-overlay" onclick="closeModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <span class="close-modal" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></span>
+        <div id="modal-body" class="modal-body"></div>
+    </div>
+</div>
+
+<!-- 图片放大查看器 (Lightbox) -->
+<div id="image-viewer" onclick="closeImageViewer()">
+    <div class="viewer-content" onclick="event.stopPropagation()">
+        <span class="viewer-close" onclick="closeImageViewer()"><i class="fa-solid fa-xmark"></i></span>
+        <div id="v-nav-left" class="viewer-nav v-left" onclick="changeViewerImg(-1, event)"><i class="fa-solid fa-chevron-left"></i></div>
+        <img id="enlarged-img" src="">
+        <div id="v-nav-right" class="viewer-nav v-right" onclick="changeViewerImg(1, event)"><i class="fa-solid fa-chevron-right"></i></div>
+    </div>
+</div>
+
+<div class="progress-container"><div id="progress-bar"></div></div>
+<div class="nav-controls">
+    <div class="nav-btn" onclick="prev(event)"><i class="fa-solid fa-chevron-left"></i></div>
+    <div class="nav-btn" onclick="next(event)"><i class="fa-solid fa-chevron-right"></i></div>
+</div>
+
+<script>
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide');
+    const viewport = document.getElementById('viewport');
+    const progressBar = document.getElementById('progress-bar');
+    const total = slides.length;
+
+    let currentPhotoSet = [];
+    let currentPhotoIndex = 0;
+
+    const modalDetails = {
+        shift: { text: "从<b>‘搬砖砌墙’</b>转向<b>‘点外卖’</b>：你不需要会厨艺。AI 负责‘怎么做’，PM 负责‘要什么’。", example: "💡 现在：告诉我去哪就行。" },
+        feedback: { text: "像<b>‘在镜子前试衣服’</b>：秒级反馈。这种‘即兴改、即兴看’的快感就是 Vibe。", example: "💡 现在：数码预览，不满意立刻改。" },
+        equality: { text: "PM <b>‘一个人就是一支军队’</b>：AI 抹平技术鸿沟。创意不再因为没人写代码而胎死腹中。", example: "💡 现在：周末对话，周一上线。" },
+        cons: { text: "Vibe Coding 也有<b>‘小脾气’</b>：逻辑天花板、幻觉、以及博弈成本。", example: "💡 就像驾驶：工地路段仍需握紧方向盘。" }
+    };
+
+    function openModal(type, e) {
+        if(e) e.stopPropagation();
+        const detail = modalDetails[type];
+        document.getElementById('modal-body').innerHTML = `<p>${detail.text}</p><div class="example">${detail.example}</div>`;
+        document.getElementById('modal-overlay').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('modal-overlay').style.display = 'none'; }
+
+    // 图片查看器逻辑 (禁用循环 + 箭头状态)
+    function openImageViewer(containerId, index, e) {
+        if(e) e.stopPropagation();
+        const container = document.getElementById(containerId);
+        const images = Array.from(container.querySelectorAll('img'));
+        currentPhotoSet = images.map(img => img.src);
+        currentPhotoIndex = index;
+        updateViewerImg();
+        document.getElementById('image-viewer').style.display = 'flex';
+    }
+    function closeImageViewer() { document.getElementById('image-viewer').style.display = 'none'; }
+    
+    function updateViewerImg() { 
+        document.getElementById('enlarged-img').src = currentPhotoSet[currentPhotoIndex]; 
+        
+        // 更新箭头状态：禁用循环，通过 opacity 和 pointer-events 表示到头了
+        const leftBtn = document.getElementById('v-nav-left');
+        const rightBtn = document.getElementById('v-nav-right');
+        
+        if(currentPhotoIndex === 0) {
+            leftBtn.classList.add('disabled');
+        } else {
+            leftBtn.classList.remove('disabled');
+        }
+        
+        if(currentPhotoIndex === currentPhotoSet.length - 1) {
+            rightBtn.classList.add('disabled');
+        } else {
+            rightBtn.classList.remove('disabled');
+        }
+    }
+
+    function changeViewerImg(dir, e) {
+        if(e) e.stopPropagation();
+        const newIndex = currentPhotoIndex + dir;
+        // 检查边界，不再做循环
+        if (newIndex >= 0 && newIndex < currentPhotoSet.length) {
+            currentPhotoIndex = newIndex;
+            updateViewerImg();
+        }
+    }
+
+    function update() {
+        viewport.style.transform = `translateX(-${currentSlide * 100}vw)`;
+        progressBar.style.width = `${((currentSlide + 1) / total) * 100}%`;
+    }
+    function next(e) { if(e) e.stopPropagation(); if(currentSlide < total - 1) { currentSlide++; update(); } }
+    function prev(e) { if(e) e.stopPropagation(); if(currentSlide > 0) { currentSlide--; update(); } }
+
+    function scrollSlider(id, direction, e) {
+        if(e) e.stopPropagation();
+        const slider = document.getElementById(id);
+        slider.scrollBy({ left: direction * 420, behavior: 'smooth' });
+    }
+    function moveMobileSlider(direction, e) {
+        if(e) e.stopPropagation();
+        const slider = document.getElementById('mobileStarSlider');
+        slider.scrollBy({ left: direction * slider.clientWidth, behavior: 'smooth' });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (document.getElementById('image-viewer').style.display === 'flex') {
+            if (e.key === 'Escape') closeImageViewer();
+            if (e.key === 'ArrowRight') changeViewerImg(1);
+            if (e.key === 'ArrowLeft') changeViewerImg(-1);
+            return;
+        }
+        if (document.getElementById('modal-overlay').style.display === 'flex') {
+            if (e.key === 'Escape') closeModal(); return;
+        }
+        if (e.key === 'ArrowRight' || e.key === ' ') next();
+        else if (e.key === 'ArrowLeft') prev();
+    });
+
+    document.addEventListener('click', (e) => {
+        if (document.getElementById('modal-overlay').style.display === 'flex' || 
+            document.getElementById('image-viewer').style.display === 'flex') return;
+        if (e.target.closest('.process-container') || e.target.closest('.mobile-mockup') || e.target.closest('.card') || e.target.closest('.nav-btn') || e.target.closest('.nav-arrow')) return;
+        if (e.clientX > window.innerWidth / 2) next();
+        else prev();
+    });
+
+    window.onload = update;
+</script>
+</body>
+</html>
